@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Webchat iframe coverage</title>
+</head>
+<body>
+  <h1>Webchat iframe coverage</h1>
+  <p id="desktop">Desktop pending</p>
+  <p id="mobile">Mobile pending</p>
+  <script>
+    // jsdom has no layout or hit testing. Each iframe gives the real CSS its own viewport.
+    const hostPage = `
+      <!doctype html>
+      <meta http-equiv="Content-Security-Policy" content="style-src 'self' 'unsafe-inline'">
+      <link rel="stylesheet" href="../dist/css/yeldaWebchatInjector.min.css">
+      <style>
+        button { position: fixed; inset: 0; width: 100%; height: 100%; }
+        * { transition: none !important; animation: none !important; }
+      </style>
+      <button>Host page</button>
+      <script src="../dist/js/yeldaWebchatInjector.min.js"><\/script>
+    `
+
+    /** Verify which element would receive a click or tap at the given point. */
+    function expectTarget(doc, x, y, expected, state) {
+      const actual = doc.elementFromPoint(x, y)
+      if (actual !== expected) {
+        const target = actual && (actual.id || actual.tagName)
+        throw new Error(`${state} at (${x}, ${y}) expected ${expected.tagName}, got ${target}`)
+      }
+    }
+
+    /** Check the closed, open and re-closed widget without contacting an assistant. */
+    function checkCoverage(view, mobile) {
+      const doc = view.document
+      const host = doc.querySelector('button')
+      const chat = view.yeldaChat
+      chat.parentContainer = doc.body
+      chat.createContainer()
+      const frame = chat.createWebChatFrame('about:blank', {})
+      chat.addAssistantImage()
+
+      // This point falls inside the open panel on both layouts, clear of the launcher.
+      const x = view.innerWidth * 0.85
+      const y = view.innerHeight / 2
+      expectTarget(doc, x, y, host, 'Initially closed')
+      chat.assistantImage.click()
+      expectTarget(doc, x, y, frame, 'Open')
+      expectTarget(doc, 10, 10, mobile ? frame : host, 'Open at top left')
+      chat.closeChat()
+      expectTarget(doc, x, y, host, 'Closed again')
+      expectTarget(doc, 10, 10, host, 'Closed at top left')
+    }
+
+    /** Run one viewport and leave a readable result for the developer. */
+    function runTest(name, width, height) {
+      const result = document.getElementById(name)
+      const viewport = document.createElement('iframe')
+      viewport.width = width
+      viewport.height = height
+      viewport.srcdoc = hostPage
+      viewport.onload = () => {
+        try {
+          checkCoverage(viewport.contentWindow, name === 'mobile')
+          result.textContent = `${name} PASS`
+        } catch (error) {
+          result.textContent = `${name} FAIL ${error.message}`
+          throw error
+        } finally {
+          viewport.remove()
+        }
+      }
+      document.body.appendChild(viewport)
+    }
+
+    runTest('desktop', 1280, 800)
+    runTest('mobile', 375, 667)
+  </script>
+</body>
+</html>

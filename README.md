@@ -155,6 +155,10 @@ npm run build
 
 and then open test/index.html in a browser
 
+Open `test/iframe-coverage.html` after building to check that the closed chat
+leaves the host page clickable. The page runs desktop and mobile checks
+against the local bundles with a blank chat frame. Both should report PASS.
+
 ## Version update & upload to S3 command
 
 Run this command to build, test, increment the npm version, publish the package, upload to s3 bucket & finally copy the content of dest folder to Yelda repo if the yelda static folder path passed as argument. Default value for semver is patch
